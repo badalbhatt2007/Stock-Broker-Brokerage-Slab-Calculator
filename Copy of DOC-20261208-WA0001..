@@ -1,0 +1,216 @@
+// ------------------------------------------------------------
+// Project P217 : Stock Broker Brokerage Slab Calculator
+// Language     : C++
+// Concepts     : Inheritance, Constructors, Constant Members,
+//                Virtual Functions, Function Overriding
+// ------------------------------------------------------------
+// Idea: Every broker charges brokerage in a different way
+//       (flat fee / percentage / hybrid). We keep one base class
+//       Broker and 3 derived classes. All brokers are used
+//       through a base class pointer, so the correct brokerage()
+//       function is called at run time (polymorphism).
+// ------------------------------------------------------------
+
+#include <iostream>
+#include <iomanip>
+#include <string>
+using namespace std;
+
+// ---------------- Trade class ----------------
+// Stores the details of one trade (buy/sell of a share)
+class Trade {
+private:
+    string stockName;
+    int quantity;
+    double price;      // price of ONE share
+
+public:
+    // constructor
+    Trade(string name, int qty, double p) {
+        stockName = name;
+        quantity = qty;
+        price = p;
+    }
+
+    // getter functions (const because they do not change the object)
+    string getStockName() const { return stockName; }
+    int getQuantity() const { return quantity; }
+    double getPrice() const { return price; }
+
+    // turnover = total value of the trade
+    double getTurnover() const {
+        return quantity * price;
+    }
+};
+
+// ---------------- Base class : Broker ----------------
+class Broker {
+protected:
+    string brokerName;
+    const double minBrokerage;   // constant member : minimum brokerage can never change
+
+public:
+    // constant member must be given value in the initialization list
+    Broker(string name, double minFee) : brokerName(name), minBrokerage(minFee) {
+    }
+
+    // virtual function : derived classes will override this
+    // base class version just charges the minimum brokerage
+    virtual double brokerage(const Trade &t) const {
+        return minBrokerage;
+    }
+
+    // virtual function to tell how this broker charges
+    virtual string getChargeType() const {
+        return "Minimum charge only";
+    }
+
+    string getName() const { return brokerName; }
+    double getMinBrokerage() const { return minBrokerage; }
+
+    // if calculated fee is less than the minimum, we charge the minimum
+    double applyMinimum(double fee) const {
+        if (fee < minBrokerage)
+            return minBrokerage;
+        return fee;
+    }
+
+    // virtual destructor (needed when we delete through base pointer)
+    virtual ~Broker() {
+    }
+};
+
+// ---------------- Derived class 1 : DiscountBroker ----------------
+// Charges a FLAT fee on every trade
+class DiscountBroker : public Broker {
+public:
+    DiscountBroker() : Broker("Discount Broker", 10.0) {
+    }
+
+    // overriding brokerage() of the base class
+    double brokerage(const Trade &t) const {
+        double fee = 20.0;          // flat Rs. 20 per trade
+        return applyMinimum(fee);
+    }
+
+    string getChargeType() const {
+        return "Flat fee (Rs. 20 per trade)";
+    }
+};
+
+// ---------------- Derived class 2 : FullServiceBroker ----------------
+// Charges PERCENTAGE of turnover, percentage depends on the slab
+class FullServiceBroker : public Broker {
+public:
+    FullServiceBroker() : Broker("Full Service Broker", 25.0) {
+    }
+
+    double brokerage(const Trade &t) const {
+        double turnover = t.getTurnover();
+        double fee;
+
+        // slabs
+        if (turnover <= 10000)
+            fee = turnover * 0.5 / 100;      // 0.5 %
+        else if (turnover <= 50000)
+            fee = turnover * 0.4 / 100;      // 0.4 %
+        else
+            fee = turnover * 0.3 / 100;      // 0.3 %
+
+        return applyMinimum(fee);
+    }
+
+    string getChargeType() const {
+        return "Percentage slab (0.5% / 0.4% / 0.3%)";
+    }
+};
+
+// ---------------- Derived class 3 : AlgoBroker ----------------
+// Charges HYBRID = small flat fee + small percentage
+class AlgoBroker : public Broker {
+public:
+    AlgoBroker() : Broker("Algo Broker", 15.0) {
+    }
+
+    double brokerage(const Trade &t) const {
+        double fee = 10.0 + t.getTurnover() * 0.05 / 100;   // Rs. 10 + 0.05 %
+        return applyMinimum(fee);
+    }
+
+    string getChargeType() const {
+        return "Hybrid (Rs. 10 + 0.05% of turnover)";
+    }
+};
+
+// ---------------- Function to print client statement ----------------
+// Broker pointer is used here, so it works for ANY type of broker
+void printStatement(string clientName, Broker *b, Trade trades[], int n) {
+    double total = 0;
+
+    cout << fixed << setprecision(2);   // show 2 digits after decimal
+
+    cout << "\n=======================================================\n";
+    cout << "CLIENT STATEMENT\n";
+    cout << "Client  : " << clientName << endl;
+    cout << "Broker  : " << b->getName() << endl;
+    cout << "Charges : " << b->getChargeType() << endl;
+    cout << "Minimum brokerage : Rs. " << b->getMinBrokerage() << endl;
+    cout << "-------------------------------------------------------\n";
+
+    cout << left << setw(4) << "No"
+         << setw(12) << "Stock"
+         << right << setw(5) << "Qty"
+         << setw(11) << "Price"
+         << setw(13) << "Turnover"
+         << setw(12) << "Brokerage" << endl;
+    cout << "-------------------------------------------------------\n";
+
+    for (int i = 0; i < n; i++) {
+        // virtual function call : actual function depends on the broker object
+        double fee = b->brokerage(trades[i]);
+        total = total + fee;
+
+        cout << left << setw(4) << (i + 1)
+             << setw(12) << trades[i].getStockName()
+             << right << setw(5) << trades[i].getQuantity()
+             << setw(11) << trades[i].getPrice()
+             << setw(13) << trades[i].getTurnover()
+             << setw(12) << fee << endl;
+    }
+
+    cout << "-------------------------------------------------------\n";
+    cout << "Total brokerage paid : Rs. " << total << endl;
+    cout << "=======================================================\n";
+}
+
+// ---------------- main ----------------
+int main() {
+    // 5 trades of the client
+    Trade trades[5] = {
+        Trade("TCS",       5, 3500.00),
+        Trade("Reliance", 10, 2400.50),
+        Trade("Infosys",   3, 1500.00),
+        Trade("HDFC Bank", 50, 1650.75),
+        Trade("ITC",      20,  400.00)
+    };
+
+    // base class pointers pointing to derived class objects
+    Broker *brokers[3];
+    brokers[0] = new DiscountBroker();
+    brokers[1] = new FullServiceBroker();
+    brokers[2] = new AlgoBroker();
+
+    cout << "STOCK BROKER BROKERAGE SLAB CALCULATOR\n";
+
+    // print statement for each broker so we can compare
+    for (int i = 0; i < 3; i++) {
+        printStatement("Rahul Sharma", brokers[i], trades, 5);
+    }
+
+    // free the memory
+    for (int i = 0; i < 3; i++) {
+        delete brokers[i];
+    }
+
+    return 0;
+}
